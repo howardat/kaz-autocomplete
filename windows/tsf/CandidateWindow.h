@@ -22,8 +22,6 @@ public:
 
     /// Called with the row index when the user clicks a candidate.
     std::function<void(int)> onPick;
-    /// Called with the row index when the mouse moves onto a candidate.
-    std::function<void(int)> onHover;
 
 private:
     static LRESULT CALLBACK proc(HWND, UINT, WPARAM, LPARAM);

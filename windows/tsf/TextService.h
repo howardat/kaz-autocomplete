@@ -11,6 +11,7 @@
 
 #include "../core/Converter.h"
 #include "CandidateWindow.h"
+#include "LangBarButton.h"
 
 namespace kaz {
 
@@ -80,6 +81,7 @@ private:
     TfGuidAtom attrAtom_ = TF_INVALID_GUIDATOM;
     ITfComposition* composition_ = nullptr;
     CandidateWindow candidates_;
+    LangBarButton* langBar_ = nullptr;
 
     std::u32string typed_, context_;
     Converter::Result result_;

@@ -37,4 +37,7 @@ struct ConverterRef {
 };
 ConverterRef sharedConverter();
 
+/// Loads words.txt for typo correction once. Call with the converter locked.
+void loadLexicon(Converter& converter);
+
 }  // namespace kaz

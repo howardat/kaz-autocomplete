@@ -9,6 +9,17 @@ enum App {
     nonisolated(unsafe) static var converter: Converter?
 }
 
+/// User choices from the input menu, kept in the app's defaults.
+enum Settings {
+    private static let correctTyposKey = "correctTypos"
+
+    /// Replace a mistyped word with the closest known word. Off by default.
+    static var correctTypos: Bool {
+        get { UserDefaults.standard.bool(forKey: correctTyposKey) }
+        set { UserDefaults.standard.set(newValue, forKey: correctTyposKey) }
+    }
+}
+
 let info = Bundle.main.infoDictionary ?? [:]
 
 // `KazType --register`: register and enable the input source (used by make install).
@@ -30,4 +41,5 @@ do {
     NSLog("KazType: failed to load model: \(error)")
 }
 
+Updater.shared.start()
 NSApplication.shared.run()

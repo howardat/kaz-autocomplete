@@ -12,8 +12,16 @@ namespace kaz {
 // They take the model's place, so a user dictionary entry still overrides them.
 static const std::map<std::u32string, std::u32string> fixed = {{U"ия", U"иә"}};
 
-Converter::Converter(Vocab vocab, std::unique_ptr<TagModel> model, std::unique_ptr<UserDict> userDict)
-    : vocab_(std::move(vocab)), model_(std::move(model)), userDict_(std::move(userDict)) {}
+Converter::Converter(Vocab vocab, std::unique_ptr<TagModel> model, std::unique_ptr<UserDict> userDict,
+                     std::unique_ptr<Lexicon> lexicon)
+    : vocab_(std::move(vocab)), model_(std::move(model)), userDict_(std::move(userDict)), lexicon_(std::move(lexicon)) {}
+
+bool Converter::loadLexicon(const std::filesystem::path& wordsFile) {
+    auto lexicon = Lexicon::load(wordsFile, [this](const std::u32string& s) { return vocab_.russianize(s); });
+    if (!lexicon) return false;
+    lexicon_ = std::move(lexicon);
+    return true;
+}
 
 std::unique_ptr<Converter> Converter::load(const std::filesystem::path& modelFile, std::unique_ptr<UserDict> userDict) {
     Vocab vocab;
@@ -21,7 +29,7 @@ std::unique_ptr<Converter> Converter::load(const std::filesystem::path& modelFil
     return std::make_unique<Converter>(std::move(vocab), std::move(tagger), std::move(userDict));
 }
 
-Converter::Result Converter::convert(const std::u32string& typed, const std::u32string& context, int limit) {
+Converter::Result Converter::convert(const std::u32string& typed, const std::u32string& context, int limit, bool correct) {
     std::u32string word = vocab_.russianize(typed);
     if (word.empty()) return {{typed}, typed};
 
@@ -44,6 +52,8 @@ Converter::Result Converter::convert(const std::u32string& typed, const std::u32
     if (auto f = fixed.find(word); f != fixed.end()) {
         ranked.erase(std::remove(ranked.begin(), ranked.end(), f->second), ranked.end());
         ranked.insert(ranked.begin(), f->second);
+    } else if (correct && lexicon_) {
+        ranked = corrected(ranked, word);
     }
     std::u32string modelTop = ranked[0];
 
@@ -68,6 +78,22 @@ void Converter::learn(const std::u32string& typed, const std::u32string& chosen,
     } else {
         userDict_->set(vocab_.russianize(typed), c);
     }
+}
+
+std::vector<std::u32string> Converter::corrected(const std::vector<std::u32string>& ranked,
+                                                 const std::u32string& word) const {
+    if (lexicon_->contains(ranked[0])) return ranked;
+    std::vector<std::u32string> fixes;
+    auto known = std::find_if(ranked.begin(), ranked.end(), [&](const auto& w) { return lexicon_->contains(w); });
+    if (known != ranked.end()) {
+        fixes.push_back(*known);
+    } else {
+        fixes = lexicon_->nearest(word);
+    }
+    std::vector<std::u32string> out = fixes;
+    for (const auto& w : ranked)
+        if (std::find(fixes.begin(), fixes.end(), w) == fixes.end()) out.push_back(w);
+    return out;
 }
 
 std::vector<std::u32string> Converter::beam(const std::u32string& word, const std::vector<std::vector<float>>& probs,

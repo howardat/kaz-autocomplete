@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "Lexicon.h"
 #include "Tagger.h"
 #include "UserDict.h"
 #include "Vocab.h"
@@ -22,13 +23,19 @@ public:
         std::u32string modelTop;
     };
 
-    Converter(Vocab vocab, std::unique_ptr<TagModel> model, std::unique_ptr<UserDict> userDict);
+    Converter(Vocab vocab, std::unique_ptr<TagModel> model, std::unique_ptr<UserDict> userDict,
+              std::unique_ptr<Lexicon> lexicon = nullptr);
 
     /// Loads kaztype.bin. Throws std::runtime_error.
     static std::unique_ptr<Converter> load(const std::filesystem::path& modelFile, std::unique_ptr<UserDict> userDict);
 
     /// typed: the word as typed, any case. context: text before it, any script.
-    Result convert(const std::u32string& typed, const std::u32string& context = {}, int limit = 5);
+    /// correct: also fix typos, replacing an unknown word with the closest known one.
+    Result convert(const std::u32string& typed, const std::u32string& context = {}, int limit = 5, bool correct = false);
+
+    /// Loads words.txt for typo correction. False if it cannot be read.
+    bool loadLexicon(const std::filesystem::path& wordsFile);
+    bool hasLexicon() const { return lexicon_ != nullptr; }
 
     /// Remember that `typed` should become `chosen` when it differs from the model.
     void learn(const std::u32string& typed, const std::u32string& chosen, const std::u32string& modelTop);
@@ -37,11 +44,13 @@ public:
     UserDict& userDict() { return *userDict_; }
 
 private:
+    std::vector<std::u32string> corrected(const std::vector<std::u32string>& ranked, const std::u32string& word) const;
     std::vector<std::u32string> beam(const std::u32string& word, const std::vector<std::vector<float>>& probs, int width) const;
 
     Vocab vocab_;
     std::unique_ptr<TagModel> model_;
     std::unique_ptr<UserDict> userDict_;
+    std::unique_ptr<Lexicon> lexicon_;
 };
 
 /// Copy per-char case from what was typed.

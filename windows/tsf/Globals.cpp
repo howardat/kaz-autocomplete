@@ -4,6 +4,8 @@
 
 #include <filesystem>
 
+#include "Settings.h"
+
 namespace kaz {
 
 HINSTANCE g_module = nullptr;
@@ -46,8 +48,17 @@ ConverterRef sharedConverter() {
         } catch (const std::exception& e) {
             OutputDebugStringA(("KazType: failed to load model: " + std::string(e.what()) + "\n").c_str());
         }
+        if (converter && settings::correctTypos()) loadLexicon(*converter);
     }
     return {std::move(lock), converter.get()};
+}
+
+void loadLexicon(Converter& converter) {
+    static bool tried = false;
+    if (tried || converter.hasLexicon()) return;
+    tried = true;
+    if (!converter.loadLexicon(std::filesystem::path(moduleDir()) / L"words.txt"))
+        OutputDebugStringA("KazType: failed to load words.txt\n");
 }
 
 }  // namespace kaz

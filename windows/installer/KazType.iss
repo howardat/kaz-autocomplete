@@ -52,10 +52,13 @@ ru.FinishedLabelNoIcons=Программа установила KazType.%n%n{cm:
 ; Each architecture's DLL serves apps of that architecture. x64 apps emulated on ARM64 are not supported.
 Source: "..\dist\x64\KazType.dll"; DestDir: "{app}\x64"; Check: not IsArm64; Flags: ignoreversion regserver uninsrestartdelete
 Source: "..\dist\x64\kaztype.bin"; DestDir: "{app}\x64"; Check: not IsArm64; Flags: ignoreversion uninsrestartdelete
+Source: "..\dist\x64\words.txt"; DestDir: "{app}\x64"; Check: not IsArm64; Flags: ignoreversion uninsrestartdelete
 Source: "..\dist\arm64\KazType.dll"; DestDir: "{app}\arm64"; Check: IsArm64; Flags: ignoreversion regserver uninsrestartdelete
 Source: "..\dist\arm64\kaztype.bin"; DestDir: "{app}\arm64"; Check: IsArm64; Flags: ignoreversion uninsrestartdelete
+Source: "..\dist\arm64\words.txt"; DestDir: "{app}\arm64"; Check: IsArm64; Flags: ignoreversion uninsrestartdelete
 Source: "..\dist\x86\KazType.dll"; DestDir: "{app}\x86"; Flags: ignoreversion regserver 32bit uninsrestartdelete
 Source: "..\dist\x86\kaztype.bin"; DestDir: "{app}\x86"; Flags: ignoreversion uninsrestartdelete
+Source: "..\dist\x86\words.txt"; DestDir: "{app}\x86"; Flags: ignoreversion uninsrestartdelete
 Source: "..\languages.ps1"; DestDir: "{app}"; Flags: ignoreversion
 
 [Run]
@@ -105,6 +108,7 @@ begin
   end;
   MoveAside(Dir + '\KazType.dll');
   MoveAside(Dir + '\kaztype.bin');
+  MoveAside(Dir + '\words.txt');
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);

@@ -9,6 +9,7 @@ $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 
 if (-not (Test-Path Resources\kaztype.bin)) { throw 'Missing model. Run: uv run python -m ml.export_win' }
+if (-not (Test-Path ..\macos\Resources\words.txt)) { throw 'Missing word list. Run: uv run python -m ml.wordlist' }
 $platform = @{ x64 = 'x64'; x86 = 'Win32'; arm64 = 'ARM64' }
 
 Remove-Item dist -Recurse -Force -ErrorAction SilentlyContinue
@@ -24,7 +25,7 @@ foreach ($a in $Arch) {
         if ($LASTEXITCODE) { throw "tests failed for $a" }
     }
     New-Item -ItemType Directory "dist\$a" -Force | Out-Null
-    Copy-Item "build\$a\Release\KazType.dll", Resources\kaztype.bin "dist\$a\"
+    Copy-Item "build\$a\Release\KazType.dll", Resources\kaztype.bin, ..\macos\Resources\words.txt "dist\$a\"
 }
 Copy-Item install.ps1, uninstall.ps1, languages.ps1 dist\
 Write-Host "Built: $((Resolve-Path dist).Path). Install with: dist\install.ps1 (as administrator)"
@@ -37,7 +38,7 @@ if (@('x64', 'x86', 'arm64' | Where-Object { $Arch -notcontains $_ }).Count) {
 } elseif (-not (Test-Path $iscc)) {
     Write-Warning 'Skipping installer: Inno Setup 6 not found (winget install JRSoftware.InnoSetup).'
 } else {
-    $version = [regex]::Match((Get-Content tsf\KazType.rc -Raw), '"ProductVersion", "([^"]+)"').Groups[1].Value
+    $version = [regex]::Match((Get-Content tsf\Version.h -Raw), '#define KAZTYPE_VERSION "([^"]+)"').Groups[1].Value
     & $iscc /Q "/DAppVersion=$version" installer\KazType.iss | Out-Host
     if ($LASTEXITCODE) { throw 'installer build failed' }
     Write-Host "Installer: $((Resolve-Path "dist\KazType-Setup-$version.exe").Path)"

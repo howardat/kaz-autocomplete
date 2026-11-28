@@ -5,6 +5,8 @@
 #include "../core/Text.h"
 #include "Globals.h"
 #include "Keys.h"
+#include "Settings.h"
+#include "Updater.h"
 
 namespace kaz {
 namespace {
@@ -208,8 +210,15 @@ STDMETHODIMP TextService::ActivateEx(ITfThreadMgr* tm, TfClientId id, DWORD) {
     }
 
     candidates_.onPick = [this](int i) { selectAsync(i, true); };
-    candidates_.onHover = [this](int i) { selectAsync(i, false); };
     sharedConverter();  // load the model now, not on the first key
+
+    ITfLangBarItemMgr* langBarMgr = nullptr;
+    if (SUCCEEDED(tm->QueryInterface(IID_ITfLangBarItemMgr, reinterpret_cast<void**>(&langBarMgr)))) {
+        langBar_ = new (std::nothrow) LangBarButton();
+        if (langBar_ && FAILED(langBarMgr->AddItem(langBar_))) release(langBar_);
+    }
+    release(langBarMgr);
+    updater::checkIfDue();
     return S_OK;
 }
 
@@ -226,9 +235,14 @@ STDMETHODIMP TextService::Deactivate() {
     }
     reset();
     candidates_.onPick = nullptr;
-    candidates_.onHover = nullptr;
 
     if (threadMgr_) {
+        if (langBar_) {
+            ITfLangBarItemMgr* langBarMgr = nullptr;
+            if (SUCCEEDED(threadMgr_->QueryInterface(IID_ITfLangBarItemMgr, reinterpret_cast<void**>(&langBarMgr))))
+                langBarMgr->RemoveItem(langBar_);
+            release(langBarMgr);
+        }
         ITfSource* source = nullptr;
         if (threadMgrCookie_ != TF_INVALID_COOKIE &&
             SUCCEEDED(threadMgr_->QueryInterface(IID_ITfSource, reinterpret_cast<void**>(&source)))) {
@@ -242,6 +256,7 @@ STDMETHODIMP TextService::Deactivate() {
         }
         release(keys);
     }
+    release(langBar_);
     release(threadMgr_);
     clientId_ = TF_CLIENTID_NULL;
     return S_OK;
@@ -428,7 +443,9 @@ void TextService::update(TfEditCookie ec, ITfContext* ctx) {
     {
         auto ref = sharedConverter();
         if (!ref.converter) return;
-        result_ = ref.converter->convert(typed_, context_, kMaxCandidates);
+        bool correct = settings::correctTypos();
+        if (correct) loadLexicon(*ref.converter);
+        result_ = ref.converter->convert(typed_, context_, kMaxCandidates, correct);
     }
     selected_ = 0;
     setText(ec, ctx, result_.candidates[0], true);

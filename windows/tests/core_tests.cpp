@@ -1,5 +1,5 @@
 // Unit tests for the portable core. Mirrors macos/Tests/KazCoreTests.
-//   core_tests [path/to/kaztype.bin]
+//   core_tests [path/to/kaztype.bin] [path/to/words.txt]
 // Real-model tests run only when kaztype.bin exists (uv run python -m ml.export_win).
 
 #include <algorithm>
@@ -10,6 +10,7 @@
 #include <string>
 
 #include "../core/Converter.h"
+#include "../core/Release.h"
 #include "../core/Text.h"
 
 using namespace kaz;
@@ -96,6 +97,69 @@ static void fakeTests() {
     CHECK(toUtf16(u("қ😀")) == std::u16string(u"қ😀") && fromUtf16(u"қ😀") == u("қ😀"));
 }
 
+static Lexicon fakeLexicon(const Vocab& v) {
+    return Lexicon({{u("қазақ"), 100}, {u("қант"), 50}, {u("қаз"), 20}, {u("сана"), 10}},
+                   [&](const std::u32string& s) { return v.russianize(s); });
+}
+
+static void lexiconTests() {
+    Vocab v = fakeVocab();
+    auto lex = fakeLexicon(v);
+    CHECK(lex.contains(u("Қазақ")));
+    CHECK(!lex.contains(u("казак")));
+    CHECK((lex.nearest(u("казк")) == std::vector<std::u32string>{u("қазақ"), u("қаз")}));
+    CHECK(!lex.nearest(u("казка")).empty() && lex.nearest(u("казка")).front() == u("қазақ"));
+    CHECK(!lex.nearest(u("кназ")).empty() && lex.nearest(u("кназ")).front() == u("қаз"));
+    CHECK(lex.nearest(u("тттт")).empty());
+    CHECK(lex.nearest(u("ка")).empty());
+
+    Converter c(fakeVocab(), std::make_unique<FakeModel>(), std::make_unique<UserDict>(),
+                std::make_unique<Lexicon>(fakeLexicon(v)));
+    CHECK(c.convert(u("Казакс")).candidates.front() == u("Қазақс"));
+    auto r = c.convert(u("Казакк"), {}, 5, true);
+    CHECK(r.candidates.front() == u("Қазақ"));
+    CHECK(r.modelTop == u("Қазақ"));
+    CHECK(contains(r.candidates, u("Казакк")));
+    CHECK(c.convert(u("казак"), {}, 5, true).candidates.front() == u("қазақ"));
+    c.learn(u("казакк"), u("казакк"), r.modelTop);
+    CHECK(c.convert(u("казакк"), {}, 5, true).candidates.front() == u("казакк"));
+}
+
+static void correctionTests(const fs::path& bin, const fs::path& words) {
+    auto c = Converter::load(bin, std::make_unique<UserDict>());
+    CHECK(c->loadLexicon(words));
+    const char* cases[][2] = {
+        {"казакстн", "қазақстан"}, {"рахемт", "рахмет"}, {"керек", "керек"}, {"болса", "болса"},
+    };
+    for (auto& [typed, want] : cases) {
+        auto got = c->convert(u(typed), {}, 9, true).candidates.front();
+        if (got != u(want)) std::printf("  %s -> %s, want %s\n", typed, toUtf8(got).c_str(), want);
+        CHECK(got == u(want));
+    }
+    c->convert(u("казакстн"), {}, 9, true);
+    auto start = std::chrono::steady_clock::now();
+    for (int i = 0; i < 50; i++) c->convert(u("казакстн"), u("біз тұратын ел "), 9, true);
+    double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count() / 50;
+    std::printf("  latency %.2f ms per conversion with correction\n", ms);
+    if (!std::getenv("CI")) CHECK(ms < 10);
+}
+
+static void releaseTests() {
+    std::string json = R"({"tag_name": "v0.2.0", "assets": [
+        {"name": "KazType-0.2.0.pkg", "browser_download_url": "https://github.com/x/releases/download/v0.2.0/KazType-0.2.0.pkg"},
+        {"name": "KazType-Setup-0.2.0.exe", "browser_download_url": "https:\/\/github.com/x/releases/download/v0.2.0/KazType-Setup-0.2.0.exe"}]})";
+    auto r = parseLatestRelease(json, "KazType-Setup-", ".exe");
+    CHECK(r && r->version == "0.2.0");
+    CHECK(r && r->url == "https://github.com/x/releases/download/v0.2.0/KazType-Setup-0.2.0.exe");
+    CHECK(!parseLatestRelease(json, "KazType-Setup-", ".msi"));
+    CHECK(!parseLatestRelease("{}", "KazType-Setup-", ".exe"));
+    CHECK(isNewerVersion("0.10.0", "0.9.1"));
+    CHECK(isNewerVersion("0.2.0", "0.1.3"));
+    CHECK(!isNewerVersion("0.2.0", "0.2.0"));
+    CHECK(!isNewerVersion("0.2", "0.2.0"));
+    CHECK(!isNewerVersion("0.1.9", "0.2.0"));
+}
+
 static void realModelTests(const fs::path& bin) {
     auto c = Converter::load(bin, std::make_unique<UserDict>());
     const char* cases[][2] = {
@@ -126,9 +190,18 @@ static void realModelTests(const fs::path& bin) {
 
 int main(int argc, char** argv) {
     fakeTests();
+    lexiconTests();
+    releaseTests();
     fs::path bin = argc > 1 ? fs::path(argv[1]) : fs::path(__FILE__).parent_path().parent_path() / "Resources" / "kaztype.bin";
     if (fs::exists(bin)) {
         realModelTests(bin);
+        fs::path words = argc > 2 ? fs::path(argv[2])
+                                  : fs::path(__FILE__).parent_path().parent_path().parent_path() / "macos" / "Resources" / "words.txt";
+        if (fs::exists(words)) {
+            correctionTests(bin, words);
+        } else {
+            std::printf("skipping correction tests: missing %s\n", words.string().c_str());
+        }
     } else {
         std::printf("skipping real-model tests: run `uv run python -m ml.export_win` first\n");
     }

@@ -31,6 +31,44 @@ final class KazInputController: IMKInputController {
         commit(sender as? IMKTextInput)
     }
 
+    // MARK: Input menu
+
+    override func menu() -> NSMenu! {
+        let menu = NSMenu()
+        let correct = NSMenuItem(title: "Correct Typos", action: #selector(toggleCorrection(_:)), keyEquivalent: "")
+        correct.target = self
+        correct.state = Settings.correctTypos ? .on : .off
+        menu.addItem(correct)
+        menu.addItem(.separator())
+
+        let updater = Updater.shared
+        let update = NSMenuItem(title: "", action: #selector(updateAction(_:)), keyEquivalent: "")
+        update.target = self
+        switch updater.state {
+        case .idle, .failed: update.title = "Check for Updates"
+        case .checking: update.title = "Checking for Updates…"; update.action = nil
+        case .upToDate: update.title = "KazType \(updater.current) Is Up to Date"; update.action = nil
+        case .available(let v, _): update.title = "Install KazType \(v)…"
+        case .downloading(let v): update.title = "Downloading KazType \(v)…"; update.action = nil
+        }
+        menu.addItem(update)
+        let version = NSMenuItem(title: "Version \(updater.current)", action: nil, keyEquivalent: "")
+        menu.addItem(version)
+        return menu
+    }
+
+    @objc func toggleCorrection(_ sender: Any?) {
+        Settings.correctTypos.toggle()
+    }
+
+    @objc func updateAction(_ sender: Any?) {
+        if case .available = Updater.shared.state {
+            Updater.shared.install()
+        } else {
+            Updater.shared.check()
+        }
+    }
+
     override func recognizedEvents(_ sender: Any!) -> Int {
         Int(NSEvent.EventTypeMask.keyDown.rawValue)
     }
@@ -102,7 +140,7 @@ final class KazInputController: IMKInputController {
 
     private func update(_ client: IMKTextInput) {
         guard let converter = App.converter else { return }
-        result = converter.convert(typed, context: context, limit: 9)
+        result = converter.convert(typed, context: context, limit: 9, correct: Settings.correctTypos)
         selected = 0
         setMarked(result!.candidates[0], client)
         if result!.candidates.count > 1 {

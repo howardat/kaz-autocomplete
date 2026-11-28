@@ -26,8 +26,9 @@ app:
 	swift tools/make_icon.swift $(APP)/Contents/Resources/icon.tiff
 	codesign --force --sign - $(APP)
 
+# Release: typo correction is too slow unoptimized for the latency tests.
 test:
-	swift test
+	swift test -c release
 
 install: app
 	-pkill -x KazType

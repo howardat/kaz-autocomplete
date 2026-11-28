@@ -32,4 +32,36 @@ struct ITfDisplayAttributeProvider : public IUnknown {
     virtual HRESULT STDMETHODCALLTYPE GetDisplayAttributeInfo(REFGUID guid, ITfDisplayAttributeInfo** ppInfo) = 0;
 };
 
+#ifndef TF_LBI_STYLE_SHOWNINTRAY
+#define TF_LBI_STYLE_SHOWNINTRAY 0x00000002
+#endif
+#ifndef TF_LBI_STYLE_BTN_BUTTON
+#define TF_LBI_STYLE_BTN_BUTTON 0x00010000
+#endif
+#ifndef TF_LBMENUF_CHECKED
+#define TF_LBMENUF_CHECKED 0x00000001
+#define TF_LBMENUF_SUBMENU 0x00000002
+#define TF_LBMENUF_SEPARATOR 0x00000004
+#define TF_LBMENUF_RADIOCHECKED 0x00000008
+#define TF_LBMENUF_GRAYED 0x00000010
+#endif
+
+typedef enum { TF_LBI_CLK_RIGHT = 1, TF_LBI_CLK_LEFT = 2 } TfLBIClick;
+
+static const IID IID_ITfMenu = {0x6f8a98e4, 0xaaa0, 0x4f15, {0x8c, 0x5b, 0x07, 0xe0, 0xdf, 0x0a, 0x3d, 0xd8}};
+struct ITfMenu : public IUnknown {
+    virtual HRESULT STDMETHODCALLTYPE AddMenuItem(UINT uId, DWORD dwFlags, HBITMAP hbmp, HBITMAP hbmpMask,
+                                                  const WCHAR* pch, ULONG cch, ITfMenu** ppMenu) = 0;
+};
+
+static const IID IID_ITfLangBarItemButton = {
+    0x28c7f1d0, 0xde25, 0x11d2, {0xaf, 0xdd, 0x00, 0x10, 0x5a, 0x27, 0x99, 0xb5}};
+struct ITfLangBarItemButton : public ITfLangBarItem {
+    virtual HRESULT STDMETHODCALLTYPE OnClick(TfLBIClick click, POINT pt, const RECT* prcArea) = 0;
+    virtual HRESULT STDMETHODCALLTYPE InitMenu(ITfMenu* pMenu) = 0;
+    virtual HRESULT STDMETHODCALLTYPE OnMenuSelect(UINT wID) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetIcon(HICON* phIcon) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetText(BSTR* pbstrText) = 0;
+};
+
 #endif  // __MINGW32__

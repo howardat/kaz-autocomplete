@@ -78,6 +78,38 @@ func fakeConverter() throws -> Converter {
     #expect(UserDict(url: url).lookup("кол") == "қол")
 }
 
+func fakeLexicon(_ c: Converter) -> Lexicon {
+    Lexicon(words: [("қазақ", 100), ("қант", 50), ("қаз", 20), ("сана", 10)], russianize: c.vocab.russianize)
+}
+
+@Test func lexiconFindsClosestWords() throws {
+    let c = try fakeConverter()
+    let lex = fakeLexicon(c)
+    #expect(lex.contains("Қазақ"))
+    #expect(!lex.contains("казак"))
+    #expect(lex.nearest("казк") == ["қазақ", "қаз"])  // one letter missing or extra; more frequent first
+    #expect(lex.nearest("казка").first == "қазақ")    // one letter wrong
+    #expect(lex.nearest("кназ").first == "қаз")       // two letters swapped
+    #expect(lex.nearest("тттт").isEmpty)
+    #expect(lex.nearest("ка").isEmpty)                // too short to guess
+}
+
+@Test func correctionReplacesUnknownWord() throws {
+    let base = try fakeConverter()
+    let c = Converter(vocab: base.vocab, model: FakeModel(vocab: base.vocab),
+                      userDict: UserDict(url: nil), lexicon: fakeLexicon(base))
+    #expect(c.convert("Казакс").candidates.first == "Қазақс")  // off: letters only
+    let r = c.convert("Казакк", correct: true)
+    #expect(r.candidates.first == "Қазақ")
+    #expect(r.modelTop == "Қазақ")
+    #expect(r.candidates.contains("Казакк"))  // typed word still offered
+    // A known word is left alone.
+    #expect(c.convert("казак", correct: true).candidates.first == "қазақ")
+    // The user's choice still wins.
+    c.learn(typed: "казакк", chosen: "казакк", modelTop: r.modelTop)
+    #expect(c.convert("казакк", correct: true).candidates.first == "казакк")
+}
+
 @Suite(.enabled(if: haveModel, "run `uv run python -m ml.export` first"))
 struct RealModelTests {
     let converter: Converter
@@ -102,6 +134,25 @@ struct RealModelTests {
         let r = converter.convert("кол", context: "сол ")
         #expect(r.candidates.contains("қол"))
         #expect(r.candidates.contains("көл"))
+    }
+
+    @Test(arguments: [
+        ("казакстн", "қазақстан"),  // letter missing
+        ("рахемт", "рахмет"),       // letters swapped
+        ("керек", "керек"),         // known words stay
+        ("болса", "болса"),
+    ])
+    func correctsTypos(typed: String, want: String) {
+        #expect(converter.convert(typed, limit: 9, correct: true).candidates.first == want)
+    }
+
+    @Test func correctionLatencyUnder10ms() {
+        _ = converter.convert("казакстн", correct: true)
+        let start = Date()
+        for _ in 0..<50 { _ = converter.convert("казакстн", context: "біз тұратын ел ", correct: true) }
+        let ms = Date().timeIntervalSince(start) / 50 * 1000
+        print("latency \(ms) ms per conversion with correction")
+        if ProcessInfo.processInfo.environment["CI"] == nil { #expect(ms < 10) }
     }
 
     @Test func latencyUnder10ms() {

@@ -16,27 +16,32 @@ public final class Converter {
     public let vocab: Vocab
     private let model: TagModel
     public let userDict: UserDict
+    /// Known words for correcting typos. nil turns correction off.
+    public let lexicon: Lexicon?
 
-    public init(vocab: Vocab, model: TagModel, userDict: UserDict) {
+    public init(vocab: Vocab, model: TagModel, userDict: UserDict, lexicon: Lexicon? = nil) {
         self.vocab = vocab
         self.model = model
         self.userDict = userDict
+        self.lexicon = lexicon
     }
 
-    /// Loads vocab.json and KazTagger.mlpackage from a resources directory.
+    /// Loads vocab.json, KazTagger.mlpackage and words.txt (if present) from a resources directory.
     public convenience init(resources: URL, userDict: UserDict) throws {
         let vocab = try Vocab.load(resources.appendingPathComponent("vocab.json"))
         let model = try CoreMLTagModel(
             packageURL: resources.appendingPathComponent("KazTagger.mlpackage"),
             maxlen: vocab.maxlen, numTags: vocab.numTags)
-        self.init(vocab: vocab, model: model, userDict: userDict)
+        let lexicon = try? Lexicon(url: resources.appendingPathComponent("words.txt"), russianize: vocab.russianize)
+        self.init(vocab: vocab, model: model, userDict: userDict, lexicon: lexicon)
     }
 
     /// Key used by the user dictionary for a typed word.
     public func key(for typed: String) -> String { vocab.russianize(typed) }
 
     /// typed: the word as typed, any case. context: text before it, any script.
-    public func convert(_ typed: String, context: String = "", limit: Int = 5) -> Result {
+    /// correct: also fix typos, replacing an unknown word with the closest known one.
+    public func convert(_ typed: String, context: String = "", limit: Int = 5, correct: Bool = false) -> Result {
         let word = Array(vocab.russianize(typed))
         guard !word.isEmpty else { return Result(candidates: [typed], modelTop: typed) }
 
@@ -59,6 +64,8 @@ public final class Converter {
         if let f = Self.fixed[String(word)] {
             ranked.removeAll { $0 == f }
             ranked.insert(f, at: 0)
+        } else if correct, let lexicon {
+            ranked = corrected(ranked, word: String(word), lexicon: lexicon)
         }
         let modelTop = ranked[0]
 
@@ -80,6 +87,14 @@ public final class Converter {
     public func learn(typed: String, chosen: String, modelTop: String) {
         let k = key(for: typed)
         userDict.set(k, chosen.lowercased() == modelTop.lowercased() ? nil : chosen.lowercased())
+    }
+
+    /// A known word first: the model's best known guess, else the closest known
+    /// words to what was typed. The model's guesses stay after them.
+    private func corrected(_ ranked: [String], word: String, lexicon: Lexicon) -> [String] {
+        if lexicon.contains(ranked[0]) { return ranked }
+        let fixes = ranked.first(where: lexicon.contains).map { [$0] } ?? lexicon.nearest(word)
+        return fixes + ranked.filter { !fixes.contains($0) }
     }
 
     private func beam(_ word: [Character], _ probs: [[Float]], width: Int) -> [String] {

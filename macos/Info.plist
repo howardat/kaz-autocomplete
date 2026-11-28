@@ -13,27 +13,9 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.1.2</string>
+	<string>0.2.0</string>
 	<key>CFBundleVersion</key>
-	<string>1</string>
-	<key>LSMinimumSystemVersion</key>
-	<string>13.0</string>
-	<key>LSBackgroundOnly</key>
-	<true/>
-	<key>NSPrincipalClass</key>
-	<string>NSApplication</string>
-	<key>InputMethodConnectionName</key>
-	<string>com.oljk.inputmethod.KazType_Connection</string>
-	<key>InputMethodServerControllerClass</key>
-	<string>KazInputController</string>
-	<key>TISIntendedLanguage</key>
-	<string>kk</string>
-	<key>tsInputMethodCharacterRepertoireKey</key>
-	<array>
-		<string>Cyrl</string>
-	</array>
-	<key>tsInputMethodIconFileKey</key>
-	<string>icon.tiff</string>
+	<string>2</string>
 	<key>ComponentInputModeDict</key>
 	<dict>
 		<key>tsInputModeListKey</key>
@@ -44,20 +26,20 @@
 				<string>com.oljk.inputmethod.KazType.Kazakh</string>
 				<key>TISIntendedLanguage</key>
 				<string>kk</string>
-				<key>tsInputModeScriptKey</key>
-				<string>smCyrillic</string>
-				<key>tsInputModeIsVisibleKey</key>
-				<true/>
-				<key>tsInputModePrimaryInScriptKey</key>
-				<true/>
+				<key>tsInputModeAlternateMenuIconFileKey</key>
+				<string>icon.tiff</string>
 				<key>tsInputModeDefaultStateKey</key>
+				<true/>
+				<key>tsInputModeIsVisibleKey</key>
 				<true/>
 				<key>tsInputModeMenuIconFileKey</key>
 				<string>icon.tiff</string>
-				<key>tsInputModeAlternateMenuIconFileKey</key>
-				<string>icon.tiff</string>
 				<key>tsInputModePaletteIconFileKey</key>
 				<string>icon.tiff</string>
+				<key>tsInputModePrimaryInScriptKey</key>
+				<true/>
+				<key>tsInputModeScriptKey</key>
+				<string>smCyrillic</string>
 			</dict>
 		</dict>
 		<key>tsVisibleInputModeOrderedArrayKey</key>
@@ -65,5 +47,23 @@
 			<string>com.oljk.inputmethod.KazType.Kazakh</string>
 		</array>
 	</dict>
+	<key>InputMethodConnectionName</key>
+	<string>com.oljk.inputmethod.KazType_Connection</string>
+	<key>InputMethodServerControllerClass</key>
+	<string>KazInputController</string>
+	<key>LSBackgroundOnly</key>
+	<true/>
+	<key>LSMinimumSystemVersion</key>
+	<string>13.0</string>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+	<key>TISIntendedLanguage</key>
+	<string>kk</string>
+	<key>tsInputMethodCharacterRepertoireKey</key>
+	<array>
+		<string>Cyrl</string>
+	</array>
+	<key>tsInputMethodIconFileKey</key>
+	<string>icon.tiff</string>
 </dict>
 </plist>

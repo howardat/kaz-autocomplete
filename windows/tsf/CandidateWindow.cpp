@@ -94,6 +94,7 @@ void CandidateWindow::show(const std::vector<std::wstring>& items, int selected,
     if (!create()) return;
     items_ = items;
     selected_ = selected;
+    hover_ = -1;
     layout(anchor);
     InvalidateRect(hwnd_, nullptr, FALSE);
 }
@@ -164,7 +165,11 @@ void CandidateWindow::paint(HDC target) {
     for (size_t i = 0; i < items_.size(); i++) {
         RECT row = {padding_, padding_ + int(i) * rowHeight_, rc.right - padding_, padding_ + int(i + 1) * rowHeight_};
         bool sel = int(i) == selected_;
-        if (sel) fillRound(dc, row, radius_, t.accent, t.accent);
+        if (sel) {
+            fillRound(dc, row, radius_, t.accent, t.accent);
+        } else if (int(i) == hover_) {
+            fillRound(dc, row, radius_, t.background, t.accent);
+        }
 
         RECT text = row;
         text.left += rowPadX_;
@@ -213,13 +218,22 @@ LRESULT CALLBACK CandidateWindow::proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp
     case WM_ERASEBKGND:
         return 1;
     case WM_MOUSEMOVE:
-        // Hover highlights, as in shadcn's Command list.
+        // Outline only. The list opens under a resting pointer, which also sends
+        // WM_MOUSEMOVE, so hover must not change what Space commits and learns.
         if (self) {
             int i = self->rowAt(GET_Y_LPARAM(lp));
-            if (i >= 0 && i != self->hover_) {
+            if (i != self->hover_) {
                 self->hover_ = i;
-                if (self->onHover) self->onHover(i);
+                InvalidateRect(hwnd, nullptr, FALSE);
+                TRACKMOUSEEVENT tme = {sizeof(tme), TME_LEAVE, hwnd, 0};
+                TrackMouseEvent(&tme);
             }
+        }
+        return 0;
+    case WM_MOUSELEAVE:
+        if (self && self->hover_ != -1) {
+            self->hover_ = -1;
+            InvalidateRect(hwnd, nullptr, FALSE);
         }
         return 0;
     case WM_LBUTTONUP:

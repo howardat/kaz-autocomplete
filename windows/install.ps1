@@ -19,7 +19,7 @@ foreach ($t in $targets) {
     if (-not (Test-Path "$src\KazType.dll")) { Write-Warning "No $($t.Arch) build in $src, skipping"; continue }
     $dir = Join-Path $Dest $t.Arch
     New-Item -ItemType Directory $dir -Force | Out-Null
-    foreach ($f in 'KazType.dll', 'kaztype.bin') {
+    foreach ($f in 'KazType.dll', 'kaztype.bin', 'words.txt') {
         $target = Join-Path $dir $f
         # Apps that use KazType keep the old DLL loaded; moving it aside still works.
         if (Test-Path $target) {
